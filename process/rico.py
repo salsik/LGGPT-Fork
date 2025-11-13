@@ -4,6 +4,8 @@ import os,json
 import numpy as np
 from functools import partial
 
+import chardet
+
 all_labels = [
     'Checkbox', 'Multi-Tab', 'Toolbar', 'Card', 'Pager Indicator', 'Slider', 'Bottom Navigation',
     'Text', 'Video', 'Image', 'Map View', 'Modal', 'Date Picker', 'Advertisement', 'On/Off Switch',
@@ -38,7 +40,16 @@ def annotation_extract(src_root,tgt_root): # http://www.interactionmining.org/ri
     print('file counts:',len(files))
     for i in files:
         file_name = i.split('.')[0]
-        with open(f'{src_root}/{i}','r') as f:
+
+        
+
+        #with open(f'{src_root}/{i}','r') as ff:
+        #    raw = ff.read(10000)
+        #    result = chardet.detect(raw)
+        #    print("encoding.... :",result)
+        
+            
+        with open(f'{src_root}/{i}','r',encoding='utf-8') as f:
             annos = json.load(f)
             W,H = float(annos['bounds'][2]),float(annos['bounds'][3])
             hs.append(H)
@@ -71,5 +82,5 @@ def annotation_extract(src_root,tgt_root): # http://www.interactionmining.org/ri
     print('extraction done')
 
 if __name__ == '__main__':
-    annotation_extract(src_root='../LGGPT/data-raw/rico_dataset_v0.1_semantic_annotations/semantic_annotations',
+    annotation_extract(src_root='../../dataset/rico_dataset_v0.1_semantic_annotations/semantic_annotations',
                        tgt_root='data-raw/rico-tmp')
