@@ -232,7 +232,7 @@ class Layout(Dataset):
             print(f"Skipping bad label: {label_value} at index {index}")
             return None  # or some default, or skip this sample
 
-        # changed while compiling
+        ## changed while compiling
         #W,H = [float(l) for l in label_list[-3].split(',')]
         column = int(label_list[-2])
         layout_type = label_list[-1]
