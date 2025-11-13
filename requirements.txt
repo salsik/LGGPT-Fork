@@ -70,10 +70,10 @@ tifffile==2023.7.10
 timm==0.9.16
 tokenizers==0.14.1
 tomli==2.0.1
-torch==2.0.1+cu118
-torchaudio==2.0.2+cu118
+#torch==2.0.1+cu124
+#torchaudio==2.0.2+cu124
 torchstat==0.0.7
-torchvision==0.15.2+cu118
+#torchvision==0.15.2+cu124
 tqdm==4.66.2
 transformers==4.34.0
 triton==2.0.0

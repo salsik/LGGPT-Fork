@@ -45,6 +45,55 @@ class SupervisedInstructionTuningTrainer:
             )
             model = GPT2LMHeadModel(config=gpt2xl_config)
 
+        
+        if getattr(cfg, "peft", False):    
+            try:
+                from peft import LoraConfig, get_peft_model, TaskType
+                from omegaconf import OmegaConf
+            except Exception:
+                raise RuntimeError("peft not installed. pip install peft")
+            
+            try:
+                peft_dict = OmegaConf.to_container(cfg.peft_config, resolve=True)
+            except:
+                # Fallback: manual conversion
+                peft_dict = {
+                    "r": cfg.peft_config.get("r", 8),
+                    "alpha": cfg.peft_config.get("alpha", 32),
+                    "dropout": cfg.peft_config.get("dropout", 0.1),
+                    "target_modules": list(cfg.peft_config.get("target_modules", ["c_attn", "c_proj"]))
+                }
+
+     
+     
+            lora_cfg = LoraConfig(
+                r=peft_dict["r"],
+                lora_alpha=peft_dict["alpha"],
+                target_modules=peft_dict["target_modules"],  # Now guaranteed to be a list
+                lora_dropout=peft_dict["dropout"],
+                bias="none",
+                task_type=TaskType.CAUSAL_LM,
+                inference_mode=False,
+            )
+
+            model = get_peft_model(model, lora_cfg)
+            
+            
+            # ADD THIS - Verify trainable parameters
+            model.print_trainable_parameters()
+            
+            # ADD THIS - Enable gradient checkpointing for LoRA
+            model.enable_input_require_grads()
+
+            print("=" * 60)
+            print("LoRA Configuration Applied Successfully")
+            model.print_trainable_parameters()
+            print("=" * 60)
+            
+            print(f"target_modules type: {type(lora_cfg.target_modules)}")
+            print(f"target_modules value: {lora_cfg.target_modules}")
+
+
         train_dataset,eval_dataset,data_collator = build_instruction_tuning_data_module(cfg)
         self.trainer = transformers.Trainer(
             model=model,
@@ -68,12 +117,17 @@ class SupervisedInstructionTuningTrainer:
                 lr_scheduler_type=cfg.lr_scheduler_type,
                 logging_strategy=cfg.logging_strategy,
                 logging_steps=cfg.logging_steps,
-                bf16=cfg.bf16,
+                #bf16=cfg.bf16,
+
+                fp16=True,
+                bf16=False,
+
                 # tf32=cfg.tf32,
                 fsdp=cfg.fsdp,
                 fsdp_config=cfg.fsdp_config,
                 deepspeed=cfg.deepspeed,
                 gradient_checkpointing=cfg.gradient_checkpointing,
+                #gradient_checkpointing_kwargs={"use_reentrant": False},  # added after adding lora
                 optim="adamw_torch",
                 report_to='none',
                 # dataloader_pin_memory=False,

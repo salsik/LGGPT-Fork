@@ -77,8 +77,19 @@ class Layout(Dataset):
             labels = f.readlines()
             labels = [l.strip().split(' ') for l in labels]
             # labels = labels[8000:8392]
-        self.names = np.asarray(labels)[:,0].tolist()
-        self.labels = np.asarray(labels)[:,1].tolist()
+        
+        print("First 5 labels:", labels[:5])
+        print("Type of first label:", type(labels[0]))
+        print("Length of first 10 labels:", [len(l) if hasattr(l, '__len__') else 'no_len' for l in labels[:10]])
+
+        
+        #self.names = np.asarray(labels)[:,0].tolist()
+        #self.labels = np.asarray(labels)[:,1].tolist()
+        
+        self.names = [lbl[0] for lbl in labels if isinstance(lbl, (list, tuple)) and len(lbl) > 0]
+        self.labels = [lbl[1] if isinstance(lbl, (list, tuple)) and len(lbl) > 1 else "" for lbl in labels]
+
+        
         self.train = train
         print(tokenizer_config,tokenizer)
         if tokenizer == 'gpt2':
@@ -213,7 +224,16 @@ class Layout(Dataset):
     def encode_train(self,index):
         label_str = self.labels[index]
         label_list = label_str.split(';') # label_list[0] can not be 0
-        W,H = [float(l) for l in label_list[-3].split(',')]
+        
+        label_value = label_list[-3]
+        try:
+            W,H = [float(l) for l in label_value.split(',')]
+        except ValueError:
+            print(f"Skipping bad label: {label_value} at index {index}")
+            return None  # or some default, or skip this sample
+
+        # changed while compiling
+        #W,H = [float(l) for l in label_list[-3].split(',')]
         column = int(label_list[-2])
         layout_type = label_list[-1]
         label_list = label_list[:-3]

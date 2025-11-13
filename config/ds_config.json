@@ -9,12 +9,17 @@
     "zero_optimization": {
         "stage": 2,
         "allgather_partitions": true,
-        "allgather_bucket_size": 2e8,
+        "allgather_bucket_size": 200000000,
         "reduce_scatter": true,
-        "reduce_bucket_size": 2e8,
+        "reduce_bucket_size": 200000000,
         "overlap_comm": true,
-        "contiguous_gradients": true
-     },
+        "contiguous_gradients": true,
+        "offload_optimizer": {
+        "device": "cpu",
+        "pin_memory": true
+        }
+    },
+
     "flops_profiler": {
         "enabled": false,
         "profile_step": 1,
