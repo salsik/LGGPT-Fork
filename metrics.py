@@ -44,7 +44,12 @@ class FIDMultiModel:
         self.gt_feats = gt
         self.gen_feats = gen
 
+
     def compute_fid_score(self):
+
+        if len(self.gt_feats) == 0 or len(self.gen_feats) == 0:
+            return float('inf') 
+
         gt_feats = np.concatenate(self.gt_feats)
         gen_feats = np.concatenate(self.gen_feats)
         mu1 = np.mean(gt_feats,axis=0)

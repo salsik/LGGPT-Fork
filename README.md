@@ -127,6 +127,39 @@ python test.py \
   --gpu 1
 ```
 
+my tests
+
+```bash
+python test.py \
+  --weights weights/LGGPT-20251113-120014/checkpoint-207000/pytorch_model.bin \
+  --dataset rico \
+  --cond C \
+  --temp 1.0 \
+  --gpu 1
+```
+
+this model was trained using DeepSpeed ZeRO optimization. The model weights are sharded across multiple files instead of being in a single pytorch_model.bin file.
+The trained model files are here:
+weights/LGGPT-20251113-120014/checkpoint-207000/global_step207000/
+├── mp_rank_00_model_states.pt  ← This contains the model weights
+├── zero_pp_rank_0_mp_rank_00_optim_states.pt  ← Optimizer states (rank 0)
+├── zero_pp_rank_1_mp_rank_00_optim_states.pt  ← Optimizer states (rank 1)
+├── zero_pp_rank_2_mp_rank_00_optim_states.pt  ← Optimizer states (rank 2)
+└── zero_pp_rank_3_mp_rank_00_optim_states.pt  ← Optimizer states (rank 3)
+Solution: Convert DeepSpeed checkpoint to PyTorch format
+You need to use the zero_to_fp32.py script that's in your checkpoint directory:
+```bash
+cd weights/LGGPT-20251113-120014/checkpoint-207000/
+
+# Convert DeepSpeed checkpoint to standard PyTorch model
+python zero_to_fp32.py . pytorch_model.bin
+
+```
+
+This will create the pytorch_model.bin file that your code is looking for.
+
+
+
 The model is trained with unified data across various tasks and multiple domains, while it is is evaluated independently for each task and dataset. The of parameters for testing are as follows:
 
 - `weights`: The checkpoint's path.

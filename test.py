@@ -1,10 +1,11 @@
 # -*- coding:utf-8 -*-
 
 import torch
+import gc
 from torch.utils.data import DataLoader
 import numpy as np
 import argparse,os,time,json
-from datasets.dataset_unidata import Layout,test_collate_fn
+from datasets.dataset_unidata import Layout,test_collate_fn, skip_none_collate
 from utils import create_logger,load_ckpt
 from transformers import GPT2Config,GPT2LMHeadModel,AutoModelForCausalLM
 from metrics import compute_alignment,compute_overlap,compute_maximum_iou,compute_docsim,FIDMultiModel
@@ -23,7 +24,7 @@ parser.add_argument('--data',type=str,default='./data/publaynet/val.txt')
 parser.add_argument('--ngpu',type=int,default=1)
 parser.add_argument('--gpu',type=str,default='0')
 parser.add_argument('--rmp',type=str,default='',help='resume metrics path')
-parser.add_argument('--dataset',type=str,default='publaynet')
+parser.add_argument('--dataset',type=str,default='rico')
 parser.add_argument('--weights',type=str,default='./weights')
 parser.add_argument('--output',type=str,default='./output')
 parser.add_argument('--log_root',type=str,default='./logs')
@@ -55,11 +56,11 @@ data_config = {
         'max_token_len':500
     },
     'rico':{
-        'data_path':'./data/publaynet/test_prompt.txt',
+        'data_path':'./data/rico/test_prompt.txt',
         'max_token_len':500
     },
     'magazine':{
-        'data_path':'./data/publaynet/test_prompt.txt',
+        'data_path':'./data/magazine/test_prompt.txt',
         'max_token_len':500
     }
 }
@@ -98,8 +99,16 @@ fid_config = {
 logger = create_logger(opt.log_root,name=opt.name,test=True)
 config = data_config[opt.dataset]
 opt.data = config['data_path']
-test_dataset = Layout(config['data_path'],opt.dataset,tokenizer=opt.model,tokenizer_config=opt.model_config_path,train=False,condition=opt.cond)
-test_loader = DataLoader(test_dataset,shuffle=False,batch_size=opt.batch_size,collate_fn=test_collate_fn)
+
+print("tests config ")
+print(config['data_path'],opt.dataset)
+print("tokenizer",opt.model)
+print("tokenizer_config=",opt.model_config_path,"train=False, condition=",opt.cond)
+
+test_dataset = Layout(data_path = config['data_path'],tokenizer=opt.model,tokenizer_config=opt.model_config_path,train=False,condition=opt.cond)
+#test_loader = DataLoader(test_dataset,shuffle=False,batch_size=opt.batch_size,collate_fn=test_collate_fn)
+test_loader = DataLoader(test_dataset,shuffle=False,batch_size=opt.batch_size,collate_fn=skip_none_collate)
+
 
 gpt2_config = GPT2Config(
     vocab_size=test_dataset.vocab_size,
@@ -177,10 +186,17 @@ def test_impl(model):
     else:
         record_idx = -1
 
+    i = -1  # Initialize i before try block to avoid UnboundLocalError
     try:
         total_time = 0
         total_s = time.time()
-        for i,(inputs,labels,layout_types,attention_mask,W,H) in enumerate(test_loader):
+        for i,batch in enumerate(test_loader):
+
+            if batch is None:
+                continue
+
+            inputs,labels,layout_types,attention_mask,W,H = batch
+
             if i <= record_idx - 1: continue
             inputs = inputs.to(device)
             if layout_types[0] == 'App-UI':
@@ -256,7 +272,11 @@ def test_impl(model):
             # break
 
     except Exception as e:
-        logger.info(f'Exception caught in mode {opt.cond}:',e)
+        logger.info(f'Exception caught in mode {opt.cond}: {e}')  # Fixed string formatting
+        import traceback
+        logger.info(traceback.format_exc())  # Added full traceback for debugging
+        
+
         fid_gt_feats,fid_gen_feats = fid.features
         save_state = {}
         save_state['fid'] = {'fid_gt_feats':fid_gt_feats,'fid_gen_feats':fid_gen_feats}
@@ -322,8 +342,13 @@ def test_impl(model):
         logger.info(f'current sample index: {i}')
 
 def test():
-    load_ckpt(model,opt.weights,device,logger,mode='test')
-    test_impl(model)
+    # Clear any existing models/cache
+    torch.cuda.empty_cache()
+    gc.collect()
+
+    #load_ckpt_without_lora(model,opt.weights,device,logger,mode='test')
+    model2 = load_ckpt(model, opt.weights, device, logger, mode='test')
+    test_impl(model2)
 
 def main():
     test()

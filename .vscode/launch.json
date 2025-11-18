@@ -1,0 +1,21 @@
+
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug test.py with arguments",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/test.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--weights", "weights/LGGPT-20251113-120014/checkpoint-207000/pytorch_model_with_lora_layeers.bin",
+                "--dataset", "rico",
+                "--cond", "C",
+                "--temp", "1.0",
+                "--gpu", "1"
+            ]
+        }
+    ]
+}
